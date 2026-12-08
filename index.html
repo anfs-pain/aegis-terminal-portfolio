@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aegis Terminal | Portfolio Demo</title>
+<style>
+:root{color-scheme:dark;--ink:#eff9f6;--muted:#a8c2ba;--panel:#152523;--accent:#a1ffcf}
+*{box-sizing:border-box}body{font:16px system-ui;background:#0b1413;color:var(--ink);margin:0}
+main{max-width:910px;padding:44px 20px;margin:auto}h1{font-size:clamp(2rem,6vw,4rem);margin:.18em 0}
+.kicker{font-size:.75rem;color:var(--accent);font-weight:bold;letter-spacing:.13em}
+p{color:var(--muted)}.panel{padding:20px;background:var(--panel);border:1px solid #304843;border-radius:14px;margin:18px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px}
+dt{color:var(--muted);font-size:.86rem}dd{font-size:1.45rem;font-weight:650;margin:5px 0 0}
+label,select{font:inherit}select{background:#1b302b;color:var(--ink);padding:8px;border:1px solid #6d9487;border-radius:6px}
+svg{width:100%;height:auto;display:block}polyline{fill:none;stroke:var(--accent);stroke-width:3}code{color:var(--accent)}
+</style></head>
+<body><main><div class="kicker">OFFLINE PORTFOLIO DEMO</div><h1>Aegis Terminal</h1>
+<p>One read-only view for a synthetic series, a summary, and integration status.</p>
+<section class="panel" aria-label="Synthetic snapshot">
+<label for="scenario">Scenario</label> <select id="scenario"><option value="steady">Steady</option><option value="variable">Variable</option></select>
+<p id="status" role="status">Loading…</p><dl class="grid" id="summary"></dl>
+<svg viewBox="0 0 620 125" role="img" aria-labelledby="chart-title"><title id="chart-title">Synthetic observations over time</title><polyline id="series" points=""></polyline></svg>
+<details><summary>Read the underlying values</summary><p id="values"></p></details>
+</section><p>Local endpoints only. No live data, models, accounts or orders.</p>
+</main><script>
+const select=document.querySelector('#scenario');
+const status=document.querySelector('#status');
+const chart=document.querySelector('#series');
+const summary=document.querySelector('#summary');
+const values=document.querySelector('#values');
+let current=0;
+async function update(){
+ const token=++current;
+ status.textContent='Loading…';
+ summary.replaceChildren(); chart.setAttribute('points',''); values.textContent='';
+ try{
+  const response=await fetch('/api/snapshot?scenario='+encodeURIComponent(select.value));
+  if(!response.ok) throw Error('The snapshot is unavailable.');
+  const data=await response.json();
+  if(token!==current)return;
+  for(const [label,value] of Object.entries(data.summary)){
+   const box=document.createElement('div');
+   const term=document.createElement('dt');term.textContent=label;
+   const description=document.createElement('dd');description.textContent=value.toFixed(2);
+   box.append(term,description);summary.append(box);
+  }
+  const lo=Math.min(...data.values),hi=Math.max(...data.values),range=hi-lo||1;
+  chart.setAttribute('points',data.values.map((v,i)=>[10+i*600/(data.values.length-1),110-(v-lo)*95/range].join(',')).join(' '));
+  values.textContent=data.values.join(', ');
+  status.textContent='Synthetic snapshot · order integration '+data.integrations.orders;
+ }catch(e){if(token===current){status.textContent=e.message;}}
+}
+select.addEventListener('change',update);update();
+</script></body></html>
